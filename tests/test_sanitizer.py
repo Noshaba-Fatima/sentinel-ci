@@ -24,3 +24,9 @@ def test_length_limit_enforced():
     res = scan_prompt("a" * 600, max_length=500)
     assert res.is_safe is False
     assert res.reason == "exceeds_max_length"
+
+def test_phone_number_is_redacted():
+    res = scan_prompt("Call me at 9876543210 tomorrow.")
+    assert res.is_safe is True
+    assert "[REDACTED_PHONE]" in res.redacted_text
+    assert "9876543210" not in res.redacted_text
