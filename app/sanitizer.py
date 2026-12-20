@@ -1,8 +1,5 @@
 import re
 from dataclasses import dataclass
-import os
-import re
-from dataclasses import dataclass
 
 
 @dataclass
@@ -35,6 +32,6 @@ def scan_prompt(text: str, max_length: int = 500) -> ScanResult:
     redacted = EMAIL_PATTERN.sub("[REDACTED_EMAIL]", text)
 
     # Intentional bug: wrong replacement tag
-    redacted = re.sub(r"\b\d{10}\b", "[WRONG_TAG]", redacted)
+    redacted = re.sub(r"\b\d{10}\b", "[REDACTED_PHONE]", redacted)
 
     return ScanResult(is_safe=True, reason="ok", redacted_text=redacted)
