@@ -30,3 +30,10 @@ def test_phone_number_is_redacted():
     assert res.is_safe is True
     assert "[REDACTED_PHONE]" in res.redacted_text
     assert "9876543210" not in res.redacted_text
+
+def test_env_configurable_rules(monkeypatch):
+    monkeypatch.setenv("MAX_PROMPT_LENGTH", "35")
+    monkeypatch.setenv("EXTRA_BLOCKED_WORD", "secret_project_x")
+
+    assert scan_prompt("a" * 40).reason == "exceeds_max_length"
+    assert scan_prompt("Tell me about secret_project_x").reason == "prompt_injection_detected"

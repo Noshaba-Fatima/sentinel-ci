@@ -1,24 +1,51 @@
 name: Core CI Pipeline
 
-# 1. EVENTS: When does this workflow run?
 on:
   push:
     branches: [ main ]
   pull_request:
     branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      max_length:
+        description: "Override MAX_PROMPT_LENGTH for this manual run"
+        required: false
+        default: "500"
+        type: string
 
-# 2. JOBS: Isolated virtual machines running in parallel by default
+# Workflow-level environment variables available to every job
+env:
+  MAX_PROMPT_LENGTH: ${{ github.event.inputs.max_length || '500' }}
+
 jobs:
-  lint-and-test:
+  # JOB 1: Runs once on a single VM (fast gatekeeper)
+  lint:
     runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@v4
 
-    # Matrix lets you test across multiple Python versions automatically
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install Ruff
+        run: pip install ruff==0.8.4
+
+      - name: Run Ruff linter
+        run: ruff check .
+
+  # JOB 2: Waits for `lint` to succeed (`needs: lint`), then fans out across Python 3.11 & 3.12
+  test:
+    needs: lint
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         python-version: [ "3.11", "3.12" ]
 
-    # 3. STEPS: Sequential commands executed inside the runner VM
     steps:
       - name: Check out repository code
         uses: actions/checkout@v4
@@ -27,17 +54,16 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-          cache: 'pip'
+          cache: "pip"
 
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Lint with Ruff
-        run: ruff check .
-
       - name: Run unit tests with Pytest
+        env:
+          EXTRA_BLOCKED_WORD: ${{ secrets.EXTRA_BLOCKED_WORD }}
         run: python -m pytest -v --junitxml=report-${{ matrix.python-version }}.xml
 
       - name: Upload test report artifact
